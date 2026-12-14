@@ -10,6 +10,8 @@ source "$SCRIPT_DIR/rpi_detect.sh"
 WORK_DIR="$HOME/work"
 VENV_DIR="$WORK_DIR/.venvs/robu"
 SYS_PYTHON="/usr/bin/python3"
+AUDIO_BOOT_CONFIG="/boot/firmware/config.txt"
+AUDIO_OVERLAY_DIR="/boot/firmware/overlays"
 
 setup_venv_auto_activate() {
     local line='if [ -d "$HOME/work/.venvs/robu" ] && [ -z "$VIRTUAL_ENV" ]; then source "$HOME/work/.venvs/robu/bin/activate"; fi'
@@ -30,21 +32,32 @@ require_raspberry_pi() {
 install_apt_packages() {
     sudo apt update
     sudo apt install -y \
-        rpi.gpio-common \
-        python3-rpi.gpio \
         gpiod \
         python3-pip \
         python3-venv \
+        python3-packaging \
         python3-dev \
-        python3-smbus2 \
-        python3-spidev \
         i2c-tools \
+        python3-numpy \
+        python3-opencv \
+        python3-matplotlib \
+        python3-pil \
         python3-lgpio \
         python3-yaml \
         python3-jinja2 \
         python3-json5 \
         python3-typeguard \
+        alsa-utils \
+        libasound2-plugins \
+        libportaudio2 \
+        libsndfile1 \
+        python3-cffi \
+        ffmpeg \
+        mpg123 \
         gstreamer1.0-tools
+    install_system_python_pkg_if_missing smbus2 smbus2
+    install_system_python_pkg_if_missing RPi.GPIO RPi.GPIO python3-rpi.gpio
+    install_system_python_pkg_if_missing spidev spidev
 }
 
 ensure_group_and_membership() {
@@ -66,6 +79,8 @@ setup_groups() {
 
     ensure_group_and_membership gpio
     ensure_group_and_membership spi
+    # SSH sessions need access to /dev/snd without running audio players as root.
+    ensure_group_and_membership audio
 
     if getent group i2c > /dev/null; then
         ensure_group_and_membership i2c
@@ -119,39 +134,6 @@ setup_python_venv() {
         robu_record_failure 1 "Python venv" "Missing interpreter: $VENV_DIR/bin/python"
         return 0
     fi
-    source "$VENV_DIR/bin/activate"
-    "$VENV_DIR/bin/python" -m pip install --upgrade pip
-}
-
-install_system_python_pkg_if_missing() {
-    local module_name="$1"
-    local pip_name="${2:-$1}"
-
-    if $SYS_PYTHON -c "import ${module_name}" >/dev/null 2>&1; then
-        echo "[ROBU] System Python package already present: ${module_name}"
-        return 0
-    fi
-
-    echo "[ROBU] Installing system Python package via pip: ${pip_name}"
-    sudo $SYS_PYTHON -m pip install --break-system-packages "$pip_name"
-}
-
-install_venv_python_pkg_if_missing() {
-    local module_name="$1"
-    local pip_name="${2:-$1}"
-
-    if [ ! -x "$VENV_DIR/bin/python" ]; then
-        robu_record_failure 1 "Python package" "Missing venv: $VENV_DIR"
-        return 0
-    fi
-
-    if "$VENV_DIR/bin/python" -c "import ${module_name}" >/dev/null 2>&1; then
-        echo "[ROBU] Venv Python package already present: ${module_name}"
-        return 0
-    fi
-
-    echo "[ROBU] Installing venv Python package: ${pip_name}"
-    "$VENV_DIR/bin/python" -m pip install "$pip_name"
 }
 
 install_vl53_packages() {
@@ -163,13 +145,7 @@ install_vl53_packages() {
 }
 
 install_camera_packages() {
-    if ! $SYS_PYTHON -c "import picamera2" >/dev/null 2>&1; then
-        echo "[ROBU] picamera2 not found in system Python."
-        echo "[ROBU] Trying pip fallback for picamera2..."
-        sudo $SYS_PYTHON -m pip install --break-system-packages picamera2 || true
-    else
-        echo "[ROBU] System Python package already present: picamera2"
-    fi
+    install_system_python_pkg_if_missing picamera2 picamera2 python3-picamera2
 }
 
 install_python_packages() {
@@ -181,6 +157,8 @@ install_python_packages() {
     install_system_python_pkg_if_missing "rpi_ws281x" "rpi_ws281x"
     install_vl53_packages
     install_camera_packages
+    install_system_python_pkg_if_missing sounddevice sounddevice python3-sounddevice
+    install_system_python_pkg_if_missing soundfile soundfile python3-soundfile
 
     #
     # Venv nur für Dev-/Hilfspakete
@@ -189,6 +167,17 @@ install_python_packages() {
     # install_venv_python_pkg_if_missing "pytest" "pytest"
     # install_venv_python_pkg_if_missing "black" "black"
     # install_venv_python_pkg_if_missing "flake8" "flake8"
+}
+
+setup_i2s_audio() {
+    # Only update the audio settings; preserve local display/camera/PCIe settings.
+    if sudo "$SYS_PYTHON" "$SCRIPT_DIR/setup_i2s_audio.py" \
+        --config "$AUDIO_BOOT_CONFIG" --overlay-dir "$AUDIO_OVERLAY_DIR"; then
+        sudo sync "$AUDIO_BOOT_CONFIG"
+        echo "[ROBU] I2S audio configured. Reboot before testing the MAX98357A."
+    else
+        robu_record_failure "$?" "I2S audio" "Boot configuration failed; inspect before rebooting"
+    fi
 }
 
 setup_system_services() {
@@ -237,6 +226,9 @@ print_runtime_checks() {
     echo "  /usr/bin/python3 -c \"import RPi.GPIO\""
     echo "  /usr/bin/python3 -c \"import rpi_ws281x\""
     echo "  /usr/bin/python3 -c \"import adafruit_vl53l1x\""
+    echo "  /usr/bin/python3 -c \"import sounddevice, soundfile\""
+    echo "  aplay -l  # After reboot: look for sndrpihifiberry"
+    echo "  /usr/bin/python3 -m sounddevice  # List available Python audio devices"
 }
 
 setup_vscode_remote() {
@@ -245,6 +237,7 @@ setup_vscode_remote() {
 }
 
 main() {
+    require_ubuntu_2404
     echo "Starting setup for Raspberry Pi"
     require_raspberry_pi
     setup_tool_paths
@@ -258,6 +251,7 @@ main() {
     setup_formatting_configs
     setup_vscode_remote
     install_python_packages
+    setup_i2s_audio
     setup_system_services
     setup_user_services
     setup_fastdds_profile

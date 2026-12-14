@@ -37,6 +37,7 @@ run_sub_setup_scripts() {
 }
 
 main() {
+    require_ubuntu_2404
     echo "Starting Ubuntu Server setup"
     install_qt_packages
     run_sub_setup_scripts

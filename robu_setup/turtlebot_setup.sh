@@ -1,17 +1,12 @@
 #!/bin/bash
 
-echo "Installation der Simulations-Unterstützung für den Turtlebot 3"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/setup_common.sh"
+source "$SCRIPT_DIR/rpi_detect.sh"
+require_ubuntu_2404
+source_ros_environment jazzy || exit 1
 
-source "rpi_detect.sh"
-
-ubuntu_version=$(lsb_release -rs)
-if [ "$ubuntu_version" = "22.04" ]; then
-    source /opt/ros/humble/setup.bash
-elif [ "$ubuntu_version" = "24.04" ]; then
-    source /opt/ros/jazzy/setup.bash
-fi
-
-source /opt/ros/${ROS_DISTRO}/setup.bash
+echo "Installation der Simulations-Unterstützung für den Turtlebot 3 mit ROS 2 Jazzy"
 
 sudo apt install -y ros-${ROS_DISTRO}-cartographer
 sudo apt install -y ros-${ROS_DISTRO}-cartographer-ros
@@ -33,7 +28,7 @@ if ! is_raspberry_pi; then
     sudo curl https://packages.osrfoundation.org/gazebo.gpg --output /usr/share/keyrings/pkgs-osrf-archive-keyring.gpg
     echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/pkgs-osrf-archive-keyring.gpg] http://packages.osrfoundation.org/gazebo/ubuntu-stable $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/gazebo-stable.list > /dev/null
     sudo apt-get update
-    sudo apt-get install gz-harmonic
+    sudo apt-get install -y gz-harmonic
 
     git clone -b ${ROS_DISTRO} https://github.com/ROBOTIS-GIT/turtlebot3_simulations.git
 
@@ -68,7 +63,7 @@ else
 
     sudo dpkg --add-architecture armhf  
     sudo apt-get update  
-    sudo apt-get install libc6:armhf
+    sudo apt-get install -y libc6:armhf
 
     export OPENCR_PORT=/dev/ttyACM0  
     export OPENCR_MODEL=burger

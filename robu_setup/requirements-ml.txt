@@ -1,0 +1,13 @@
+# Requests for Ubuntu 24.04. APT is preferred; these specifications apply only
+# when the mapped APT package is unavailable. Keep pip's NumPy 1.x ABI.
+numpy==1.26.4
+# OpenCV 4.12 requires NumPy >=2 on Python >=3.9. Only one cv2 variant per venv.
+opencv-contrib-python==4.11.0.86
+jupyterlab
+ipykernel
+pyqt5
+matplotlib
+keras
+scipy
+scikit-learn
+tensorflow

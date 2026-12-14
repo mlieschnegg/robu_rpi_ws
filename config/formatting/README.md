@@ -3,7 +3,7 @@
 - `.clang-format`: C/C++, vier Leerzeichen, 99 Zeichen, Allman-Klammern.
 - `pyproject.toml`: Python/ROS 2, vier Leerzeichen, 99 Zeichen, einfache Strings;
   Ruff prüft zusätzlich Benennung, Imports und Type Hints.
-- Versionen: Ruff **0.17.0**, clang-format auf dem PC **19.1.7**.
+- Versionen: Ruff **>=0.17,<0.18**, clang-format auf dem PC **19**. APT wird bevorzugt; pip ist der Fallback, wenn das passende Paket fehlt.
 
 Das PC- und Pi-Setup verlinkt beide Dateien nach `~/work`. Neue Projekte darunter
 verwenden die Regeln automatisch. Näher gelegene Projektkonfigurationen haben

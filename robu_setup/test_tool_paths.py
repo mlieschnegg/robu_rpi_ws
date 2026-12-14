@@ -141,11 +141,13 @@ class ToolPathTests(unittest.TestCase):
         home = Path.home()
         pio_bin = str(home / '.platformio/penv/bin')
         local_bin = str(home / '.local/bin')
+        codon_bin = str(home / '.codon/bin')
         dev_bin = str(self.root / 'development/bin')
         for parts in (
             (pio_bin, '/usr/bin', '/bin'),
             ('/usr/bin', '/bin', pio_bin),
             (local_bin, pio_bin, dev_bin, local_bin, pio_bin, '/usr/bin', '/bin'),
+            (codon_bin, local_bin, codon_bin, pio_bin, '/usr/bin', '/bin'),
         ):
             with self.subTest(parts=parts):
                 body = (
@@ -167,6 +169,7 @@ class ToolPathTests(unittest.TestCase):
                 cleaned, python, colcon = result.stdout.splitlines()
                 self.assertNotIn(pio_bin, cleaned.split(':'))
                 self.assertEqual(cleaned.split(':').count(local_bin), 1)
+                self.assertEqual(cleaned.split(':').count(codon_bin), 1)
                 self.assertTrue(cleaned.startswith(local_bin + ':'))
                 if dev_bin in parts:
                     self.assertIn(dev_bin, cleaned.split(':'))

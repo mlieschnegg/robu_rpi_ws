@@ -110,6 +110,39 @@ insbesondere Downloads, Firefox-Snap-Daten, Caches und die aufgeführten SSH-Dat
 Das Skript führt außerdem Paket-Upgrades aus. Vor Benutzung lesen.
 `--no-shutdown` lässt das System laufen: Die SD-Karte darf dann nicht entfernt werden.
 
+## CM5: MIPI1-I2C-Fix nach Updates
+
+Am Ende der Vorbereitung, nach allen Paketänderungen und vor Sync/Shutdown,
+läuft automatisch `fix_cm5_mipi1_i2c.sh`. Auf anderen Modellen wird es übersprungen.
+Der Fix lässt sich auch separat als normaler Benutzer starten:
+
+```bash
+bash ~/work/.robu/image/fix_cm5_mipi1_i2c.sh
+```
+
+Auf dem CM5 verwendet das Skript für Systemdateien intern `sudo`. Falls nötig,
+installiert es `device-tree-compiler`. In der aktuellen Basis-DTB
+`/boot/firmware/bcm2712-rpi-cm5l-cm5io.dtb` korrigiert es ausschließlich
+`/__symbols__/i2c_csi_dsi` von `/axi/pcie@120000/rp1/i2c@88000` auf
+`/axi/pcie@120000/rp1/i2c@70000` (CAM1/MIPI1). Das Referenzsymbol
+`i2c_csi_dsi1` und der Zielknoten werden vorab geprüft. Eine unbekannte Struktur
+führt zum Abbruch; es wird keine fertige DTB einer anderen Kernel-Version kopiert.
+
+Vor jeder tatsächlichen Änderung entsteht neben der Originaldatei eine eindeutige
+Sicherung `*.before-mipi1-fix.*`. Symlinks sowie Eigentümer und Dateirechte der
+DTB bleiben erhalten. Eine bereits korrigierte DTB wird nicht erneut geschrieben.
+Bei einem Fehler im Fix stoppt die Backup-Vorbereitung vor dem Herunterfahren.
+Die korrigierte Zuordnung wird beim nächsten Boot aktiv.
+
+Zusätzlich installiert das Skript eine eigenständige, root-eigene Kopie unter
+`/usr/local/sbin/robu-fix-cm5-mipi1-i2c` (0755) und den root-eigenen APT-Hook
+`/etc/apt/apt.conf.d/99-robu-cm5-mipi1-i2c-fix` (0644). Dieser prüft die DTB nach
+Paketinstallationen/-Upgrades einschließlich der Paket-Trigger erneut. Wenn ein
+Update den falschen Verweis zurückbringt, wird er erneut gesichert und korrigiert.
+Der Hook startet keine weiteren Paketinstallationen und benötigt weder Downloads
+noch das Benutzer-Repository. Fehler werden von APT gemeldet.
+Bei manuellen Änderungen außerhalb von APT den Fix erneut separat starten.
+
 ## GitHub-Zugang vor Weitergabe
 
 Das Vorbereitungsskript benötigt `gh`, Python 3 und Git. Neuere gh-Versionen

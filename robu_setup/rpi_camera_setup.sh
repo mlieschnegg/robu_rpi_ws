@@ -3,6 +3,7 @@
 #set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/setup_common.sh"
 source "$SCRIPT_DIR/rpi_detect.sh"
 
 WORK_DIR="$HOME/work"
@@ -16,8 +17,8 @@ require_raspberry_pi() {
 }
 
 require_ros() {
-    if [ -z "${ROS_DISTRO:-}" ]; then
-        echo "ROS_DISTRO is not set. Run ros_setup.sh first, then open a new shell or source /opt/ros/<distro>/setup.bash."
+    if [ "${ROS_DISTRO:-}" != jazzy ]; then
+        echo "Only ROS 2 Jazzy is permitted. Run ros_setup.sh and source /opt/ros/jazzy/setup.bash first."
         exit 1
     fi
 
@@ -54,7 +55,7 @@ install_build_dependencies() {
         libavutil-dev libswresample-dev libusb-1.0-0 libusb-1.0-0-dev \
         libepoxy-dev libegl1-mesa-dev python3-colcon-meson
 
-    python3 -m pip install --user meson
+    # Meson is installed above through APT; no second pip installation.
 }
 
 clone_or_update_repo() {
@@ -136,6 +137,7 @@ setup_gstreamer() {
 }
 
 main() {
+    require_ubuntu_2404
     require_raspberry_pi
     require_ros
     mkdir -p "$WORK_DIR"
@@ -150,4 +152,7 @@ main() {
     echo "Raspberry Pi camera setup completed."
 }
 
-main "$@"
+if [ "${BASH_SOURCE[0]}" = "$0" ]; then
+    main "$@"
+    if robu_setup_report; then exit 0; else exit 1; fi
+fi

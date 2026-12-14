@@ -18,8 +18,8 @@ append_once() {
 }
 
 require_ros() {
-    if [ -z "${ROS_DISTRO:-}" ]; then
-        echo "ROS_DISTRO is not set. Run ros_setup.sh first, then open a new shell or source /opt/ros/<distro>/setup.bash."
+    if [ "${ROS_DISTRO:-}" != jazzy ]; then
+        echo "Only ROS 2 Jazzy is permitted. Run ros_setup.sh and source /opt/ros/jazzy/setup.bash first."
         exit 1
     fi
 
@@ -88,6 +88,28 @@ install_teensy_rules() {
 }
 
 install_platformio() {
+    local candidate status
+    if candidate=$(apt_candidate_version platformio); then
+        if dpkg --compare-versions "$candidate" ge 6.0; then
+            sudo apt-get install -y platformio || {
+                robu_record_failure "$?" "PlatformIO" "APT installation failed; no installer fallback"
+                return 0
+            }
+            /usr/bin/platformio --version || {
+                robu_record_failure "$?" "PlatformIO" "APT Core is not executable"
+                return 0
+            }
+            setup_tool_paths --platformio-bin /usr/bin --link-platformio
+            return 0
+        fi
+        echo "[ROBU] APT PlatformIO $candidate does not provide the required Core >=6; using the isolated installer."
+    else
+        status=$?
+        if [ "$status" -ne 1 ]; then
+            robu_record_failure "$status" "PlatformIO" "Cannot check APT availability"
+            return 0
+        fi
+    fi
     # Use the same isolated Core on PC and Pi, even with the dev venv active.
     if [ ! -x "$PLATFORMIO_BIN/pio" ] || [ ! -x "$PLATFORMIO_BIN/platformio" ] ||
        ! "$PLATFORMIO_BIN/pio" --version >/dev/null 2>&1; then
@@ -142,6 +164,7 @@ install_raspberry_pi_tools() {
 
 
 main() {
+    require_ubuntu_2404
     echo "Installing micro-ROS and PlatformIO"
     mkdir -p "$WORK_DIR"
     setup_tool_paths

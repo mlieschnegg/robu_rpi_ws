@@ -2,6 +2,7 @@
 # Vorbereitung des Systems vor dem SD-Backup
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # chmod +x prepare_pi_for_backup.sh
 # ./prepare_pi_for_backup.sh
@@ -172,6 +173,11 @@ if command -v debsums >/dev/null 2>&1; then
 else
   echo "Hinweis: 'debsums' nicht installiert (optional). Installiere mit: sudo apt-get install -y debsums"
 fi
+
+echo "==> CM5-MIPI1-I2C-Verweis nach den Paket-Updates prüfen/reparieren ..."
+# Als Benutzer starten; das separate Skript verwendet für Systemdateien sudo.
+# Bei einem fehlgeschlagenen Fix nicht herunterfahren oder ein Backup freigeben.
+bash "$SCRIPT_DIR/fix_cm5_mipi1_i2c.sh"
 
 echo "==> Daten flushen ..."
 sync

@@ -2,9 +2,11 @@
 
 ## Formatieren und Prüfen
 
-Das Setup installiert **Ruff 0.17.0** in `~/work/.venvs/robu`. Die Version aus
-`requirements-dev.txt` muss zur `required-version` im Projekt passen. Auf dem PC
-wird zusätzlich **clang-format 19.1.7** installiert.
+Das Setup bevorzugt **Ruff aus APT**, wenn die Version zur Projektvorgabe
+`>=0.17,<0.18` passt. Sonst wird die Version aus `requirements-dev.txt` in
+`~/work/.venvs/robu` installiert. Auf dem PC kommt **clang-format 19** bevorzugt
+aus APT; nur ohne APT-Kandidaten wird pip verwendet. VS Code nutzt die jeweiligen
+Starter in der venv, gegebenenfalls als Links auf `/usr/bin`.
 
 - **Strg+Umschalt+I** formatiert das Dokument.
 - Python: Erweiterung `charliermarsh.ruff`; Projektregeln aus `pyproject.toml`
@@ -66,9 +68,10 @@ Projekt- und Remote-Einstellungen können Benutzereinstellungen übersteuern.
 VS Code schließen, dann als Image-Benutzer in `robu_setup`:
 
 ```bash
-sudo apt install -y python3-json5 python3-venv
+sudo apt update
+sudo apt install -y python3-json5 python3-venv python3-pip python3-packaging
 /usr/bin/python3 -m venv --system-site-packages "$HOME/work/.venvs/robu"
-"$HOME/work/.venvs/robu/bin/python" -m pip install -r requirements-dev.txt
+bash -c 'source ./setup_common.sh; source ./rpi_detect.sh; SCRIPT_DIR="$PWD"; VENV_DIR="$HOME/work/.venvs/robu"; install_python_dev_tools; if robu_setup_report; then exit 0; else exit 1; fi'
 /usr/bin/python3 setup_formatting.py
 /usr/bin/python3 setup_tool_paths.py
 ```
@@ -76,7 +79,6 @@ sudo apt install -y python3-json5 python3-venv
 Auf dem PC zusätzlich:
 
 ```bash
-"$HOME/work/.venvs/robu/bin/python" -m pip install clang-format==19.1.7
 code --install-extension charliermarsh.ruff
 code --install-extension ms-vscode.cpptools
 /usr/bin/python3 setup_vscode_settings.py

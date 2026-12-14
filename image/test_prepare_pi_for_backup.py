@@ -9,7 +9,7 @@ SCRIPT = Path(__file__).with_name('prepare_pi_for_backup.sh')
 
 
 class PreparationChecks(unittest.TestCase):
-    def run_mocked(self, *args, deny=False, github="none", token=False):
+    def run_mocked(self, *args, deny=False, github="none", token=False, fix_fail=False):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             home = root / 'home'
@@ -69,9 +69,13 @@ if [[ "$name" == git ]]; then cat >/dev/null; fi
             script = root / 'script.sh'
             script.write_text(SCRIPT.read_text().replace(
                 '[[ $EUID -eq 0 ]]', '[[ 1000 -eq 0 ]]'))
+            (root / 'fix_cm5_mipi1_i2c.sh').write_text('''#!/bin/bash
+printf 'cm5-fix\\n' >> "$TEST_LOG"
+exit "$TEST_FIX_STATUS"
+''')
             env = dict(os.environ, HOME=str(home), PATH=f'{root}:/usr/bin:/bin',
                        TEST_LOG=str(log), TEST_DENY='yes' if deny else 'no',
-                       TEST_GITHUB=github)
+                       TEST_GITHUB=github, TEST_FIX_STATUS='1' if fix_fail else '0')
             env.pop('GH_TOKEN', None)
             env.pop('GITHUB_TOKEN', None)
             if token:
@@ -97,6 +101,16 @@ if [[ "$name" == git ]]; then cat >/dev/null; fi
         result, log, _ = self.run_mocked()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn('sudo <shutdown> <-h> <now>', log)
+        self.assertLess(log.index('sudo <apt> <-y> <-f> <install>'), log.index('cm5-fix'))
+        self.assertLess(log.index('cm5-fix'), log.index('sync'))
+        self.assertLess(log.index('cm5-fix'), log.index('sudo <shutdown>'))
+
+    def test_failed_cm5_fix_prevents_shutdown(self):
+        result, log, _ = self.run_mocked(fix_fail=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('cm5-fix', log)
+        self.assertNotIn('sync', log)
+        self.assertNotIn('shutdown', log)
 
     def test_denied_sudo_stops_before_cleanup(self):
         result, log, _ = self.run_mocked(deny=True)
