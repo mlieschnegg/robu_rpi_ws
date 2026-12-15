@@ -80,7 +80,7 @@ install_optional_ros_binary() {
     else
         status=$?
         if [ "$status" -eq 1 ]; then
-            echo "[ROBU] Skipping $package: no APT candidate for this Raspberry Pi."
+            echo "[ROBU] Skipping $package: no APT candidate for this system."
         else
             robu_record_failure "$status" "$package" "Cannot check APT availability"
         fi
@@ -157,10 +157,11 @@ install_ros_packages() {
         # Webots remains PC-only; it is not part of the Raspberry Pi runtime.
         sudo apt install -y \
             "ros-${ROS_DISTRO}-camera-ros" \
-            "ros-${ROS_DISTRO}-topic-based-ros2-control" \
             "ros-${ROS_DISTRO}-gz-ros2-control" \
             "ros-${ROS_DISTRO}-webots-ros2-control" \
             "ros-${ROS_DISTRO}-synapticon-ros2-control"
+        # Not available as an amd64 binary for Jazzy: skip instead of aborting the whole apt call.
+        install_optional_ros_binary "ros-${ROS_DISTRO}-topic-based-ros2-control"
     fi
 }
 
