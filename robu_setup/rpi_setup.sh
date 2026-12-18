@@ -180,6 +180,11 @@ setup_i2s_audio() {
     fi
 }
 
+setup_bluetooth_controller() {
+    # Apply on the next boot together with the other Pi hardware settings.
+    robu_run_setup_script "$SCRIPT_DIR/bluetooth_setup.sh" --user "$USER" --no-restart
+}
+
 setup_system_services() {
     sudo ln -sf "$HOME/work/.robu/config/service/robuboard_power_off_5v.service" \
         /etc/systemd/system/robuboard_power_off_5v.service
@@ -229,6 +234,9 @@ print_runtime_checks() {
     echo "  /usr/bin/python3 -c \"import sounddevice, soundfile\""
     echo "  aplay -l  # After reboot: look for sndrpihifiberry"
     echo "  /usr/bin/python3 -m sounddevice  # List available Python audio devices"
+    echo "  systemctl status bluetooth acegamer-reconnect  # After reboot"
+    echo "  bluetoothctl info ${ROBU_CONTROLLER_MAC:-13:88:21:24:C4:E2}"
+    echo "  bash $SCRIPT_DIR/pair_controller.sh  # Automatic scan and first pairing"
 }
 
 setup_vscode_remote() {
@@ -252,6 +260,7 @@ main() {
     setup_vscode_remote
     install_python_packages
     setup_i2s_audio
+    setup_bluetooth_controller
     setup_system_services
     setup_user_services
     setup_fastdds_profile

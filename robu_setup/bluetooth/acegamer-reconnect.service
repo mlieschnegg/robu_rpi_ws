@@ -1,0 +1,23 @@
+# Managed by ROBU Bluetooth setup.
+[Unit]
+Description=AceGamer controller HID reconnect
+Wants=bluetooth.service
+After=dbus.service bluetooth.service
+PartOf=bluetooth.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /usr/local/libexec/acegamer/reconnect.py
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

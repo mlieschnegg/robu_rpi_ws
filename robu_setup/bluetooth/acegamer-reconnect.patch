@@ -1,0 +1,104 @@
+--- a/profiles/input/device.c
++++ b/profiles/input/device.c
+@@ -67,6 +67,7 @@
+ 	guint			ctrl_watch;
+ 	guint			intr_watch;
+ 	guint			sec_watch;
++	guint			acegamer_intr_timer;
+ 	struct hidp_connadd_req *req;
+ 	bool			disable_sdp;
+ 	enum reconnect_mode_t	reconnect_mode;
+@@ -116,6 +117,9 @@
+ 
+ static void input_device_free(struct input_device *idev)
+ {
++	if (idev->acegamer_intr_timer)
++		g_source_remove(idev->acegamer_intr_timer);
++
+ 	bt_uhid_unref(idev->uhid);
+ 	btd_service_unref(idev->service);
+ 	btd_device_unref(idev->device);
+@@ -1260,6 +1264,62 @@
+ 	}
+ }
+ 
++/* Read the root-managed target on each recovery so pairing can change it.
++ * A missing/invalid setting never enables this workaround for other devices.
++ */
++static bool acegamer_device_selected(struct input_device *idev)
++{
++	char *configured = NULL;
++	bdaddr_t target;
++	bool selected = false;
++
++	if (!input_device_bonded(idev))
++		return false;
++
++	if (g_file_get_contents("/usr/local/share/acegamer-bluetooth/"
++				"controller-address", &configured, NULL, NULL)) {
++		g_strstrip(configured);
++		if (strlen(configured) == 17 && !str2ba(configured, &target))
++			selected = !bacmp(&idev->dst, &target);
++	}
++
++	g_free(configured);
++	return selected;
++}
++
++/*
++ * This bonded AceGamer opens its interrupt channel immediately after the host
++ * recovers control. Give that inbound channel priority to avoid crossing two
++ * interrupt connections. Keep the existing security checks unchanged.
++ */
++static gboolean acegamer_connect_interrupt(gpointer user_data)
++{
++	struct input_device *idev = user_data;
++	GError *err = NULL;
++	GIOChannel *io;
++
++	idev->acegamer_intr_timer = 0;
++	if (!idev->ctrl_io || idev->intr_io)
++		return FALSE;
++
++	io = bt_io_connect(interrupt_connect_cb, idev, NULL, &err,
++				BT_IO_OPT_SOURCE_BDADDR, &idev->src,
++				BT_IO_OPT_DEST_BDADDR, &idev->dst,
++				BT_IO_OPT_PSM, L2CAP_PSM_HIDP_INTR,
++				BT_IO_OPT_SEC_LEVEL, BT_IO_SEC_MEDIUM,
++				BT_IO_OPT_INVALID);
++	if (!io) {
++		error("AceGamer interrupt fallback: %s", err->message);
++		g_error_free(err);
++		btd_service_connecting_complete(idev->service, -EIO);
++		g_io_channel_shutdown(idev->ctrl_io, TRUE, NULL);
++		return FALSE;
++	}
++
++	idev->intr_io = io;
++	return FALSE;
++}
++
+ static void control_connect_cb(GIOChannel *chan, GError *conn_err,
+ 							gpointer user_data)
+ {
+@@ -1271,6 +1331,20 @@
+ 	if (conn_err) {
+ 		error("%s", conn_err->message);
+ 		goto failed;
++	}
++
++	/* The configured device must still be bonded. */
++	if (acegamer_device_selected(idev)) {
++		if (idev->uhid)
++			cond |= G_IO_IN;
++		idev->ctrl_watch = g_io_add_watch(idev->ctrl_io, cond,
++						ctrl_watch_cb, idev);
++		if (idev->acegamer_intr_timer)
++			g_source_remove(idev->acegamer_intr_timer);
++		idev->acegamer_intr_timer = g_timeout_add(250,
++					acegamer_connect_interrupt, idev);
++		info("AceGamer: recovered control; waiting for interrupt");
++		return;
+ 	}
+ 
+ 	/* Connect to the HID interrupt channel */
