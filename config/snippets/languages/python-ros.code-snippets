@@ -482,8 +482,8 @@
         ],
         "description": "Draw rotated bounding box with centroid and angle text"
     },
-    "KeyReader class (non-blocking stdin)": {
-        "prefix": "keyreader",
+    "ROBU: Tastatureingabe mit KeyReader": {
+        "prefix": "robu_keyboard",
         "description": "Non-blocking keyboard reader: KeyReader() activates input, close() restores the terminal",
         "body": [
             "from __future__ import annotations",
